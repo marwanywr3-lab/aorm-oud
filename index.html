@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AORM OUD // عود الهواء</title>
+<meta name="description" content="AORM OUD — اعزف العود في الهواء بالكاميرا أو على الشاشة. مقامات عربية، إيقاع، تسجيل، ومقاطع تلقائية مبسطة.">
+<style>
+:root{
+  --bg:#010403; --panel:#031007; --panel2:#05180b; --green:#00ff41; --green2:#00c853;
+  --dim:#5da873; --dark:#0a2e16; --amber:#ffd54f; --red:#ff3b30; --text:#c8ffd4;
+  --mono:ui-monospace,'Cascadia Mono',Consolas,'Courier New',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--mono)}
+body{overflow-x:hidden}
+#matrix{position:fixed;inset:0;z-index:0;opacity:.16;pointer-events:none}
+.scanlines{position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.vignette{position:fixed;inset:0;z-index:49;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
+header{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  padding:12px 16px;border-bottom:1px solid var(--dark);background:rgba(1,10,4,.88)}
+.logo{font-size:clamp(22px,4vw,38px);font-weight:900;letter-spacing:2px;color:var(--green);text-shadow:0 0 14px rgba(0,255,65,.75)}
+.logo small{display:block;font-size:12px;letter-spacing:0;color:var(--dim);font-weight:400;margin-top:2px}
+.badge{border:1px solid var(--green2);color:var(--green);padding:6px 10px;border-radius:4px;font-size:12px;background:#02140a}
+main{position:relative;z-index:2;display:grid;grid-template-columns:320px 1fr;gap:12px;padding:12px;max-width:1500px;margin:0 auto}
+.panel{background:rgba(3,16,7,.92);border:1px solid var(--dark);border-radius:10px;padding:12px;box-shadow:0 0 24px rgba(0,255,65,.06) inset}
+.panel h2{margin:4px 0 10px;font-size:15px;color:var(--green);letter-spacing:1px}
+.panel h2::before{content:'> ';color:var(--dim)}
+.btn{appearance:none;border:1px solid var(--green2);background:#02180b;color:var(--green);font-family:var(--mono);
+  padding:12px 10px;border-radius:8px;cursor:pointer;font-size:15px;min-height:48px;transition:.15s}
+.btn:hover{background:#06351a;box-shadow:0 0 12px rgba(0,255,65,.35)}
+.btn.active{background:var(--green);color:#001b08;font-weight:900;box-shadow:0 0 16px rgba(0,255,65,.7)}
+.btn.warn{border-color:#8a6d1f;color:var(--amber)}
+.btn.recording{background:var(--red);border-color:var(--red);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 22px rgba(255,59,48,.9)}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+label{font-size:12px;color:var(--dim);display:block;margin:12px 0 6px}
+select,input[type=range]{width:100%;accent-color:var(--green)}
+select{background:#02140a;color:var(--green);border:1px solid var(--dark);border-radius:8px;padding:11px;font-family:var(--mono);font-size:15px}
+.hint{font-size:12px;line-height:1.9;color:var(--dim)}
+.hint b{color:var(--green)}
+#stageWrap{position:relative;min-height:68vh;border:1px solid var(--dark);border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 40px rgba(0,255,65,.08)}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:saturate(.55) contrast(1.05) brightness(.82);display:none}
+#stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#hud{position:absolute;top:10px;inset-inline:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3}
+.hudBox{background:rgba(0,12,4,.78);border:1px solid var(--dark);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--green)}
+#noteHud{font-size:20px;font-weight:900;color:var(--amber);text-shadow:0 0 12px rgba(255,213,79,.6)}
+#bigHint{position:absolute;bottom:12px;inset-inline:12px;z-index:3;text-align:center;background:rgba(0,12,4,.8);
+  border:1px dashed var(--green2);border-radius:10px;padding:10px;color:var(--text);font-size:15px;pointer-events:none}
+#log{height:118px;overflow:auto;direction:ltr;text-align:left;font-size:12px;line-height:1.7;color:var(--dim);
+  background:#010a03;border:1px solid var(--dark);border-radius:8px;padding:8px;white-space:pre-wrap}
+#log .ok{color:var(--green)} #log .warn{color:var(--amber)}
+.songBtn{text-align:right}
+.songBtn small{display:block;color:inherit;opacity:.75;font-size:11px;margin-top:3px}
+footer{position:relative;z-index:2;text-align:center;color:var(--dim);font-size:12px;padding:8px 12px 22px}
+@media(max-width:900px){
+  main{grid-template-columns:1fr;padding:8px}
+  #stageWrap{min-height:58vh;order:-1}
+  .panel{padding:10px}
+  #log{height:86px}
+}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="scanlines"></div><div class="vignette"></div>
+
+<header>
+  <div class="logo">AORM OUD<small>// عود الهواء — اعزف في الهواء، بلا أوتار حقيقية</small></div>
+  <div class="badge" id="statusBadge">SYS: SCREEN MODE</div>
+</header>
+
+<main>
+  <aside class="panel">
+    <h2>التحكم</h2>
+    <div class="grid2">
+      <button class="btn" id="camBtn">📷 الكاميرا</button>
+      <button class="btn active" id="screenBtn">🖐️ الشاشة</button>
+    </div>
+
+    <label for="maqamSel">المقام</label>
+    <select id="maqamSel">
+      <option value="bayati">بياتي</option>
+      <option value="hijaz">حجاز</option>
+      <option value="nahawand">نهاوند</option>
+      <option value="rast">راست</option>
+      <option value="kurd">كرد</option>
+      <option value="saba">صبا</option>
+    </select>
+
+    <label>الوضع</label>
+    <div class="grid2">
+      <button class="btn active" id="freeBtn">🎶 عزف حر</button>
+      <button class="btn warn" id="beatBtn">🥁 إيقاع: إيقاف</button>
+    </div>
+    <label for="tempoRange">السرعة <span id="tempoVal">92</span> BPM</label>
+    <input type="range" id="tempoRange" min="55" max="150" value="92">
+
+    <h2 style="margin-top:18px">مقاطع تلقائية</h2>
+    <div style="display:grid;gap:8px">
+      <button class="btn songBtn" data-song="athabi">▶ من عذابي<small>عبادي الجوهر — توزيع مبسط</small></button>
+      <button class="btn songBtn" data-song="sahaba">▶ في سحابة<small>محمد عبده — توزيع مبسط</small></button>
+      <button class="btn songBtn" data-song="lamma">▶ لما بدا<small>موشح معروف — توزيع مبسط</small></button>
+      <button class="btn" id="stopSongBtn">⏹ إيقاف المقطع</button>
+    </div>
+
+    <h2 style="margin-top:18px">التسجيل</h2>
+    <div class="row">
+      <button class="btn" id="recBtn">🔴 سجّل</button>
+      <a class="btn" id="dlLink" style="display:none;text-align:center;text-decoration:none" download="aorm-oud.webm">⬇ تنزيل التسجيل</a>
+    </div>
+
+    <h2 style="margin-top:18px">كيف تعزف؟</h2>
+    <div class="hint">
+      <b>الشاشة:</b> مرّر إصبعك أو الماوس عبر الأوتار كأنك تضرب بالريشة، أو اضغط مفاتيح <b>1–6</b>.<br>
+      <b>الكاميرا:</b> يدك اليسرى ترفع وتنزّل النغمة، ويدك اليمنى تمر عبر الأوتار للعزف.<br>
+      موضع ضرب الوتر يغيّر درجته داخل المقام، مثل الضغط على زند العود.
+    </div>
+  </aside>
+
+  <section>
+    <div id="stageWrap">
+      <video id="cam" playsinline muted></video>
+      <canvas id="stage"></canvas>
+      <div id="hud">
+        <div class="hudBox" id="modeHud">SCREEN // اسحب عبر الأوتار</div>
+        <div class="hudBox" id="noteHud">—</div>
+        <div class="hudBox" id="pitchHud">النغمة: وتر مفتوح</div>
+      </div>
+      <div id="bigHint">🎵 مرّر عبر الأوتار المتوهجة للعزف — أو شغّل الكاميرا واعزف في الهواء</div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h2>TERMINAL</h2>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+<footer>AORM OUD — تنفيذ أصلي بهوية AORM. المقاطع التلقائية توزيعات مبسطة بروح الأغاني، لا تسجيلات أصلية.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const logEl=$('log');
+function log(msg,cls){const d=document.createElement('div');if(cls)d.className=cls;
+  d.textContent='['+new Date().toLocaleTimeString('en-GB')+'] '+msg;logEl.appendChild(d);
+  logEl.scrollTop=logEl.scrollHeight;while(logEl.children.length>60)logEl.firstChild.remove();}
+
+/* ---------- music data ---------- */
+// semitone offsets (quarter-tones = .5) from tonic D
+const MAQAMAT={
+  bayati:  {name:'بياتي',  steps:[0,1.5,3,5,7,8,10]},
+  hijaz:   {name:'حجاز',   steps:[0,1,4,5,7,8,10]},
+  nahawand:{name:'نهاوند', steps:[0,2,3,5,7,8,11]},
+  rast:    {name:'راست',   steps:[0,2,3.5,5,7,9,10.5]},
+  kurd:    {name:'كرد',    steps:[0,1,3,5,7,8,10]},
+  saba:    {name:'صبا',    steps:[0,1.5,3,4,7,8,10]}
+};
+const NOTE_NAMES=['دو','دو♯','ري','ري♯','مي','فا','فا♯','صول','صول♯','لا','لا♯','سي'];
+// oud courses (low->high): C F A d g c  — drawn top->bottom high->low like holding the oud
+const COURSES=[
+  {name:'كردان', freq:261.63, label:'دو'},
+  {name:'نوا',   freq:196.00, label:'صول'},
+  {name:'دوكاه', freq:146.83, label:'ري'},
+  {name:'عشيران',freq:110.00, label:'لا'},
+  {name:'جهاركاه',freq:87.31,label:'فا'},
+  {name:'يكاه',  freq:65.41,  label:'دو'}
+];
+let maqam='bayati', tempo=92;
+function degreeFreq(baseFreq,degree){
+  const steps=MAQAMAT[maqam].steps, n=steps.length;
+  const oct=Math.floor(degree/n), idx=((degree%n)+n)%n;
+  return baseFreq*Math.pow(2,(steps[idx]+12*oct)/12);
+}
+function freqName(f){
+  const midi=Math.round(69+12*Math.log2(f/440));
+  return NOTE_NAMES[((midi%12)+12)%12];
+}
+
+/* simplified arrangements: [scaleDegree, beats]  degree 0 = tonic D4-ish */
+const SONGS={
+  athabi:{title:'من عذابي',root:293.66,notes:[
+    [4,1],[3,1],[2,1.5],[1,.5],[2,2],[0,1],[1,1],[2,2],[3,1],[2,1],[1,1],[0,3],
+    [4,1],[5,1],[4,1],[3,1],[2,2],[3,1],[2,1],[1,2],[0,4]]},
+  sahaba:{title:'في سحابة',root:293.66,notes:[
+    [7,1.5],[6,.5],[5,1],[4,2],[5,1],[4,1],[3,2],[2,1],[3,1],[4,3],
+    [5,1],[6,1],[7,2],[6,1],[5,1],[4,2],[3,1],[2,1],[1,1],[0,4]]},
+  lamma:{title:'لما بدا',root:293.66,notes:[
+    [0,1],[1,1],[2,1],[3,2],[2,1],[1,1],[0,2],[1,1],[2,2],[3,1],[2,1],[1,1],[0,3],
+    [4,1],[3,1],[2,1],[1,1],[2,2],[0,4]]}
+};
+
+/* ---------- audio: Karplus-Strong plucked string ---------- */
+let AC=null,master=null,recordDest=null;
+const bufferCache=new Map();
+function ensureAudio(){
+  if(AC){if(AC.state==='suspended')AC.resume();return AC;}
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  master=AC.createGain();master.gain.value=.9;
+  const comp=AC.createDynamicsCompressor();
+  master.connect(comp);comp.connect(AC.destination);
+  // gentle echo/reverb feel
+  const delay=AC.createDelay(1);delay.delayTime.value=.16;
+  const fb=AC.createGain();fb.gain.value=.28;
+  const wet=AC.createGain();wet.gain.value=.16;
+  master.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(comp);
+  recordDest=AC.createMediaStreamDestination();master.connect(recordDest);
+  log('audio: WebAudio Karplus-Strong strings ready','ok');
+  return AC;
+}
+function ksBuffer(freq){
+  const key=Math.round(freq*2)/2;
+  if(bufferCache.has(key))return bufferCache.get(key);
+  const sr=AC.sampleRate,dur=2.8,len=Math.floor(sr*dur);
+  const buf=AC.createBuffer(1,len,sr),out=buf.getChannelData(0);
+  const period=Math.max(2,Math.round(sr/freq));
+  const ring=new Float32Array(period);
+  for(let i=0;i<period;i++)ring[i]=Math.random()*2-1;
+  let idx=0;const damp=freq<120?.9965:.9945;
+  for(let i=0;i<len;i++){
+    const cur=ring[idx],next=ring[(idx+1)%period];
+    const val=damp*.5*(cur+next);
+    ring[idx]=val;out[i]=cur;idx=(idx+1)%period;
+  }
+  bufferCache.set(key,buf);return buf;
+}
+const stringAnim=COURSES.map(()=>({amp:0,phase:0}));
+function pluck(freq,velocity,courseIdx,label){
+  ensureAudio();
+  const src=AC.createBufferSource();src.buffer=ksBuffer(freq);
+  const g=AC.createGain();g.gain.value=Math.min(1,.35+velocity*.75);
+  const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=5200;
+  src.connect(f);f.connect(g);g.connect(master);src.start();
+  if(courseIdx!=null){stringAnim[courseIdx].amp=Math.min(1,.4+velocity);stringAnim[courseIdx].phase=0;}
+  $('noteHud').textContent=label||freqName(freq);
+}
+function pluckCourse(i,degree,velocity){
+  const c=COURSES[i];
+  const freq=degreeFreq(c.freq,degree);
+  pluck(freq,velocity,i,c.label+(degree?' +'+degree:''));
+  log('pluck '+c.name+' deg '+degree+' -> '+freq.toFixed(1)+'Hz');
+}
+
+/* ---------- stage drawing ---------- */
+const stage=$('stage'),ctx=stage.getContext('2d'),wrap=$('stageWrap');
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=wrap.clientWidth;H=wrap.clientHeight;
+  stage.width=W*DPR;stage.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize);
+function stringY(i){return H*(.24+i*.105);}
+function stringX(){return [W*.07,W*.93];}
+let hoverCourse=-1,pointerPos=null,handLandmarks=[],pitchDegree=0,cameraOn=false;
+function draw(t){
+  ctx.clearRect(0,0,W,H);
+  if(!cameraOn){
+    const grad=ctx.createRadialGradient(W/2,H/2,60,W/2,H/2,Math.max(W,H)*.75);
+    grad.addColorStop(0,'#04240f');grad.addColorStop(1,'#000');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(0,255,65,.07)';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=44){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=44){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    // oud body silhouette hint (original simple outline)
+    ctx.strokeStyle='rgba(0,255,65,.20)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(W*.82,H*.56,Math.min(W,H)*.20,Math.min(W,H)*.30,-.5,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(W*.82,H*.56,Math.min(W,H)*.075,0,Math.PI*2);ctx.stroke();
+  }
+  const [x0,x1]=stringX();
+  COURSES.forEach((c,i)=>{
+    const y=stringY(i),anim=stringAnim[i];
+    anim.amp*=.965;anim.phase+=.9;
+    const vib=Math.sin(anim.phase)*anim.amp*7;
+    const hot=i===hoverCourse||anim.amp>.25;
+    // double course: two close lines (single for lowest)
+    const offsets=i===COURSES.length-1?[0]:[-3,3];
+    offsets.forEach(off=>{
+      ctx.beginPath();
+      ctx.strokeStyle=hot?'#a6ffc0':'rgba(0,255,65,.85)';
+      ctx.lineWidth=hot?3:2;
+      ctx.shadowColor='#00ff41';ctx.shadowBlur=hot?18:9;
+      for(let x=x0;x<=x1;x+=14){
+        const p=(x-x0)/(x1-x0), yy=y+off+Math.sin(p*Math.PI)*vib;
+        x===x0?ctx.moveTo(x,yy):ctx.lineTo(x,yy);
+      }
+      ctx.stroke();ctx.shadowBlur=0;
+    });
+    ctx.fillStyle=hot?'#ffd54f':'#5da873';ctx.font='13px '+getComputedStyle(document.body).fontFamily;
+    ctx.textAlign='right';ctx.fillText((i+1)+' '+c.name+' '+c.label,x0-8,y+4);
+    // degree markers
+    ctx.fillStyle='rgba(0,255,65,.35)';
+    for(let d=0;d<=7;d++){const mx=x0+(x1-x0)*d/7;ctx.fillRect(mx,y-7,1,14);}
+  });
+  // hand skeletons
+  handLandmarks.forEach(hand=>{
+    ctx.strokeStyle='rgba(0,255,65,.8)';ctx.lineWidth=2;ctx.shadowColor='#00ff41';ctx.shadowBlur=6;
+    const chains=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+    chains.forEach(ch=>{ctx.beginPath();ch.forEach((p,j)=>{
+      const x=(1-hand[p].x)*W,y=hand[p].y*H;j?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});
+    hand.forEach(p=>{ctx.beginPath();ctx.fillStyle='#c8ffd4';
+      ctx.arc((1-p.x)*W,p.y*H,3.2,0,Math.PI*2);ctx.fill();});
+    ctx.shadowBlur=0;
+    const tip=hand[8];
+    ctx.beginPath();ctx.strokeStyle='#ffd54f';ctx.lineWidth=2;
+    ctx.arc((1-tip.x)*W,tip.y*H,13,0,Math.PI*2);ctx.stroke();
+  });
+  if(pointerPos&&!cameraOn){
+    ctx.beginPath();ctx.strokeStyle='#ffd54f';ctx.lineWidth=2;
+    ctx.arc(pointerPos.x,pointerPos.y,12,0,Math.PI*2);ctx.stroke();
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ---------- screen playing ---------- */
+let lastPointer=null;
+function degreeFromX(x){const [x0,x1]=stringX();return Math.max(0,Math.min(7,Math.round((x-x0)/(x1-x0)*7)));}
+function crossCheck(prev,cur,velocity){
+  const [x0,x1]=stringX();
+  COURSES.forEach((c,i)=>{
+    const y=stringY(i);
+    if(cur.x<x0||cur.x>x1)return;
+    if((prev.y-y)*(cur.y-y)<=0&&Math.abs(prev.y-cur.y)>1){
+      pluckCourse(i,degreeFromX(cur.x),velocity);hoverCourse=i;
+    }
+  });
+}
+stage.addEventListener('pointerdown',e=>{
+  ensureAudio();stage.setPointerCapture(e.pointerId);
+  const r=stage.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};
+  let best=-1,bd=1e9;COURSES.forEach((c,i)=>{const d=Math.abs(p.y-stringY(i));if(d<bd){bd=d;best=i;}});
+  if(bd<34)pluckCourse(best,degreeFromX(p.x),.75);
+  lastPointer=p;pointerPos=p;
+});
+stage.addEventListener('pointermove',e=>{
+  const r=stage.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()};
+  pointerPos=p;
+  let best=-1,bd=1e9;COURSES.forEach((c,i)=>{const d=Math.abs(p.y-stringY(i));if(d<bd){bd=d;best=i;}});
+  hoverCourse=bd<30?best:-1;
+  if(lastPointer&&(e.buttons>0||e.pointerType==='touch'||true)){
+    const dt=Math.max(1,p.t-lastPointer.t);
+    const speed=Math.hypot(p.x-lastPointer.x,p.y-lastPointer.y)/dt;
+    if(speed>.12)crossCheck(lastPointer,p,Math.min(1,speed*.9));
+  }
+  lastPointer=p;
+});
+stage.addEventListener('pointerleave',()=>{pointerPos=null;hoverCourse=-1;lastPointer=null;});
+window.addEventListener('keydown',e=>{
+  const n=parseInt(e.key,10);
+  if(n>=1&&n<=6)pluckCourse(n-1,pitchDegree,.8);
+});
+
+/* ---------- camera + hands ---------- */
+let hands=null,camera=null,stream=null,lastStrumTip=null,lastStrumTime=0;
+async function startCamera(){
+  ensureAudio();
+  if(typeof Hands==='undefined'||typeof Camera==='undefined'){
+    log('MediaPipe not loaded — staying in screen mode','warn');
+    $('bigHint').textContent='⚠️ مكتبة تتبع اليد ما تحمّلت، العب على الشاشة باللمس أو الماوس';
+    return;
+  }
+  try{
+    hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f});
+    hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.6,minTrackingConfidence:.6});
+    hands.onResults(onHands);
+    camera=new Camera($('cam'),{onFrame:async()=>{await hands.send({image:$('cam')});},width:1280,height:720});
+    await camera.start();
+    stream=$('cam').srcObject;cameraOn=true;
+    $('cam').style.display='block';
+    $('camBtn').classList.add('active');$('screenBtn').classList.remove('active');
+    $('statusBadge').textContent='SYS: CAMERA MODE';
+    $('modeHud').textContent='CAMERA // يسار: النغمة · يمين: الريشة';
+    $('bigHint').textContent='✋ اليد اليسرى أعلى/أسفل للنغمة، واليمنى مرّرها عبر الأوتار للعزف';
+    log('camera: hand tracking online','ok');
+  }catch(err){
+    log('camera failed: '+err.message,'warn');
+    $('bigHint').textContent='⚠️ ما قدرنا نشغّل الكاميرا، وضع الشاشة شغال باللمس والماوس';
+    stopCamera();
+  }
+}
+function stopCamera(){
+  cameraOn=false;handLandmarks=[];lastStrumTip=null;
+  if(camera&&camera.stop)camera.stop();
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;$('cam').srcObject=null;$('cam').style.display='none';
+  $('screenBtn').classList.add('active');$('camBtn').classList.remove('active');
+  $('statusBadge').textContent='SYS: SCREEN MODE';
+  $('modeHud').textContent='SCREEN // اسحب عبر الأوتار';
+  $('bigHint').textContent='🎵 مرّر عبر الأوتار المتوهجة للعزف — أو شغّل الكاميرا واعزف في الهواء';
+}
+function onHands(res){
+  const list=res.multiHandLandmarks||[];
+  handLandmarks=list;
+  if(!list.length){lastStrumTip=null;return;}
+  // screen-space x (mirrored): smaller = viewer's left = pitch hand
+  const sorted=[...list].sort((a,b)=>(1-a[0].x)-(1-b[0].x));
+  let strumHand=sorted[sorted.length-1];
+  if(sorted.length>1){
+    const pitchHand=sorted[0],tip=pitchHand[8];
+    pitchDegree=Math.max(0,Math.min(7,Math.round((1-tip.y)*7)));
+    $('pitchHud').textContent='النغمة: درجة +'+pitchDegree+' ('+MAQAMAT[maqam].name+')';
+  }else{
+    pitchDegree=0;$('pitchHud').textContent='النغمة: وتر مفتوح';
+  }
+  const tip=strumHand[8],cur={x:(1-tip.x)*W,y:tip.y*H,t:performance.now()};
+  if(lastStrumTip){
+    const dt=Math.max(1,cur.t-lastStrumTip.t);
+    const speed=Math.hypot(cur.x-lastStrumTip.x,cur.y-lastStrumTip.y)/dt;
+    if(speed>.15&&cur.t-lastStrumTime>55){
+      const before=hoverCourse;
+      // strum uses pitch-hand degree, not x position
+      const [x0,x1]=stringX();
+      COURSES.forEach((c,i)=>{const y=stringY(i);
+        if(cur.x>=x0&&cur.x<=x1&&(lastStrumTip.y-y)*(cur.y-y)<=0&&Math.abs(lastStrumTip.y-cur.y)>2){
+          pluckCourse(i,pitchDegree,Math.min(1,speed));hoverCourse=i;lastStrumTime=cur.t;
+        }});
+    }
+  }
+  lastStrumTip=cur;
+}
+$('camBtn').addEventListener('click',startCamera);
+$('screenBtn').addEventListener('click',()=>{stopCamera();log('screen mode');});
+
+/* ---------- controls ---------- */
+$('maqamSel').addEventListener('change',e=>{
+  maqam=e.target.value;bufferCache.clear();
+  log('maqam -> '+MAQAMAT[maqam].name,'ok');
+  pluckCourse(2,0,.6);setTimeout(()=>pluckCourse(2,2,.6),160);setTimeout(()=>pluckCourse(2,4,.7),320);
+});
+$('tempoRange').addEventListener('input',e=>{tempo=+e.target.value;$('tempoVal').textContent=tempo;});
+$('freeBtn').addEventListener('click',()=>{stopSong();log('free play');});
+
+/* ---------- beat (synthesized darbuka-ish) ---------- */
+let beatOn=false,beatTimer=null,beatStep=0;
+function dum(vol){ensureAudio();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(65,t+.18);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+.25);}
+function tek(vol){ensureAudio();const t=AC.currentTime,len=AC.sampleRate*.06;
+  const buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const s=AC.createBufferSource();s.buffer=buf;
+  const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=2500;
+  const g=AC.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(master);s.start(t);}
+function beatTick(){
+  const pattern=[2,0,1,0,2,0,1,1]; // wahda-ish 8 steps
+  const v=pattern[beatStep%8];
+  if(v===2)dum(.8);else if(v===1)tek(.35);
+  beatStep++;
+  beatTimer=setTimeout(beatTick,60000/tempo/2);
+}
+$('beatBtn').addEventListener('click',()=>{
+  beatOn=!beatOn;ensureAudio();
+  $('beatBtn').textContent=beatOn?'🥁 إيقاع: شغال':'🥁 إيقاع: إيقاف';
+  $('beatBtn').classList.toggle('active',beatOn);
+  if(beatOn){beatStep=0;beatTick();log('beat on @'+tempo+'bpm','ok');}
+  else{clearTimeout(beatTimer);log('beat off');}
+});
+
+/* ---------- auto-play songs ---------- */
+let songTimer=null,playingSong=null;
+function stopSong(){clearTimeout(songTimer);songTimer=null;playingSong=null;
+  document.querySelectorAll('[data-song]').forEach(b=>b.classList.remove('active'));}
+function playSong(key){
+  stopSong();ensureAudio();
+  const song=SONGS[key];playingSong=key;
+  document.querySelector('[data-song="'+key+'"]').classList.add('active');
+  log('auto-play: '+song.title+' (simplified arrangement)','ok');
+  $('bigHint').textContent='▶ '+song.title+' — توزيع مبسط، اعزف معه إن حبيت';
+  let i=0;
+  const step=()=>{
+    if(playingSong!==key)return;
+    if(i>=song.notes.length){stopSong();log('song finished');return;}
+    const [deg,beats]=song.notes[i++];
+    const freq=degreeFreq(song.root,deg);
+    const course=Math.max(0,Math.min(5,2-Math.floor(deg/3)));
+    pluck(freq,.85,course,freqName(freq));
+    songTimer=setTimeout(step,beats*60000/tempo);
+  };
+  step();
+}
+document.querySelectorAll('[data-song]').forEach(b=>b.addEventListener('click',()=>playSong(b.dataset.song)));
+$('stopSongBtn').addEventListener('click',()=>{stopSong();log('song stopped');});
+
+/* ---------- recording ---------- */
+let recorder=null,chunks=[];
+$('recBtn').addEventListener('click',()=>{
+  ensureAudio();
+  if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+  if(typeof MediaRecorder==='undefined'){
+    log('MediaRecorder unsupported in this browser','warn');
+    $('bigHint').textContent='⚠️ التسجيل غير مدعوم في هذا المتصفح';
+    return;
+  }
+  chunks=[];recorder=new MediaRecorder(recordDest.stream);
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  recorder.onstop=()=>{
+    const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+    const url=URL.createObjectURL(blob);
+    const a=$('dlLink');a.href=url;a.style.display='block';
+    $('recBtn').textContent='🔴 سجّل';$('recBtn').classList.remove('recording');
+    log('recording ready: '+(blob.size/1024).toFixed(0)+'KB','ok');
+  };
+  recorder.start();
+  $('recBtn').textContent='⏹ وقّف التسجيل';$('recBtn').classList.add('recording');
+  $('dlLink').style.display='none';log('recording...','warn');
+});
+
+/* ---------- matrix rain ---------- */
+(function(){
+  const c=$('matrix'),g=c.getContext('2d');let cols=[];
+  const chars='01アイウエオカキクケコعودمقامريشة';
+  function size(){c.width=innerWidth;c.height=innerHeight;
+    cols=Array.from({length:Math.floor(c.width/18)},()=>Math.random()*c.height/18);}
+  size();addEventListener('resize',size);
+  setInterval(()=>{
+    g.fillStyle='rgba(1,4,3,.14)';g.fillRect(0,0,c.width,c.height);
+    g.fillStyle='#00ff41';g.font='15px monospace';
+    cols.forEach((y,i)=>{
+      g.fillText(chars[Math.floor(Math.random()*chars.length)],i*18,y*18);
+      cols[i]=y*18>c.height&&Math.random()>.976?0:y+1;
+    });
+  },66);
+})();
+
+resize();requestAnimationFrame(draw);
+log('AORM OUD v1.0 boot OK','ok');
+log('strings: 6 courses, maqam='+MAQAMAT[maqam].name);
+log('tip: swipe across strings, keys 1-6, or enable camera');
+</script>
+</body>
+</html>
